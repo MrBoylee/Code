@@ -5,7 +5,7 @@
      1. Deploy Apps Script as Web App → copy the URL ending in /exec
      2. Paste it between the quotes below. ONLY line to edit.       */
   var CONFIG = {
-    endpointUrl: 'https://script.google.com/macros/s/AKfycbwgEeo5kHEuOw_c6wRuq8szfQuE7nY2mrrYxVP5WFnRgqU1Eyjt0VGs2fsiI3UPpATaUQ/exec',
+    endpointUrl: 'https://script.google.com/macros/s/AKfycbwRyWg8o13g_SKZq2BoPVaT0bnlE873kW2PW-NPYa_mMJQha3EtEHBD3aBBeHgRX_Rs_w/exec',
     perPage: 12
   };
 
