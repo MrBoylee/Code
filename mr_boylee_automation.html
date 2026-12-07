@@ -183,11 +183,738 @@
         </div>
         <button class="copy-btn" onclick="copyCode(this, 'code-main')">Copy Code</button>
       </div>
-      <pre><code id="code-main"># Paste your production main.py code here
+      <pre><code id="code-main">
 import os
+import re
+import glob
+import json
+import time
+import textwrap
+import subprocess
+import urllib.request
+from google import genai
+from google.genai import types
+import gspread
+from oauth2client.service_account import ServiceAccountCredentials
+from social_publisher import publish_all
+YT_COOKIES_FILE = os.environ.get("YT_COOKIES_FILE", "cookies.txt")
+# ==============================================================================
+# === DESIGN CONTROL PANEL (9:16 VERTICAL SHORT WITH 1:1 SQUARE VIDEO) ===
+# ==============================================================================
+CANVAS_W = 1080         # Strict 9:16 vertical width so YouTube detects it as a Short
+CANVAS_H = 1920         # Strict 9:16 vertical height
 
+VIDEO_W = 1080          # 1:1 square inner video width
+VIDEO_H = 1080          # 1:1 square inner video height
+VIDEO_X = 0             # Flush left/right
+VIDEO_Y = 560           # Centered vertically below the header text area
+
+FONT_SIZE = 52          # Play-Bold header text size
+TEXT_Y_LINE1 = 390      # Vertical position of Line 1 (above the square video)
+TEXT_Y_LINE2 = 460      # Vertical position of Line 2
+MAX_CHARS_PER_LINE = 34 # Line limit tailored for 1080px width
+EMOJI_SIZE = 52         # Pixel size of the full-color Apple-style emoji at the end
+EMOJI_GAP = 14          # Space in pixels between the last word and the emoji
+
+# 1. Credentials & Configuration
+GEMINI_KEY = os.environ.get("GEMINI_API_KEY")
+GCP_KEY_JSON = os.environ.get("GCP_SA_KEY")
+DRIVE_FOLDER_ID = os.environ.get("DRIVE_FOLDER_ID", "")
+USER_EMAIL = os.environ.get("USER_EMAIL", "obodoezechimdindu@gmail.com")
+SHEET_NAME = os.environ.get("SHEET_NAME", "Content Loop Engine")
+
+if not GEMINI_KEY:
+    raise ValueError("Missing GEMINI_API_KEY")
+
+ai_client = genai.Client(api_key=GEMINI_KEY)
+
+creds = None
+gc = None
+if GCP_KEY_JSON:
+    creds_dict = json.loads(GCP_KEY_JSON)
+    scope = [
+        "https://spreadsheets.google.com/feeds",
+        "https://www.googleapis.com/auth/drive"
+    ]
+    creds = ServiceAccountCredentials.from_json_keyfile_dict(creds_dict, scope)
+    gc = gspread.authorize(creds)
+    print(f"Google Service Account connected: {creds_dict.get('client_email')}")
+
+
+def download_with_headers(url, output_path):
+    """Downloads a file with a standard User-Agent header so GitHub/CDNs never block it."""
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp, open(output_path, "wb") as f:
+        f.write(resp.read())
+
+
+def ensure_play_bold_font():
+    """Locates Play-Bold.ttf inside Template/ first, or falls back to downloading if missing."""
+    font_candidates = [
+        "Template/Play-Bold.ttf",
+        "Template/play-bold.ttf",
+        "Play-Bold.ttf",
+        "fonts/Play-Bold.ttf",
+        "/usr/share/fonts/truetype/play/Play-Bold.ttf",
+    ]
+    for path in font_candidates:
+        if os.path.exists(path):
+            print(f"Using local Play-Bold font: {path}")
+            return path
+
+    font_url = "https://github.com/google/fonts/raw/main/ofl/play/Play-Bold.ttf"
+    target_path = "Play-Bold.ttf"
+    try:
+        print("Local Play-Bold.ttf not found in Template/, downloading fallback...")
+        download_with_headers(font_url, target_path)
+        if os.path.exists(target_path) and os.path.getsize(target_path) > 10000:
+            print("Play-Bold.ttf downloaded successfully!")
+            return target_path
+    except Exception as e:
+        print(f"Could not download Play-Bold.ttf ({e}), falling back to system bold font.")
+
+    fallback = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    return fallback if os.path.exists(fallback) else ""
+
+
+def fetch_emoji_png(emoji_char, output_png="emoji.png"):
+    """Downloads glossy Apple/iOS-style 3D emoji PNGs matching CapCut & Instagram Reels."""
+    if not emoji_char:
+        return None
+    clean_chars = [c for c in emoji_char.strip() if ord(c) not in (0xFE0F, 0x200D)]
+    if not clean_chars:
+        return None
+
+    codepoint = f"{ord(clean_chars[0]):x}".lower()
+    urls = [
+        f"https://cdn.jsdelivr.net/npm/emoji-datasource-apple@15.1.2/img/apple/64/{codepoint}.png",
+        f"https://raw.githubusercontent.com/iamcal/emoji-data/master/img-apple-64/{codepoint}.png",
+        f"https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/{codepoint}.png",
+    ]
+    for url in urls:
+        try:
+            download_with_headers(url, output_png)
+            if os.path.exists(output_png) and os.path.getsize(output_png) > 300:
+                print(f"Downloaded Apple-style color emoji PNG ({emoji_char} -> {codepoint})")
+                return output_png
+        except Exception as e:
+            print(f"Emoji mirror failed ({url}): {e}")
+    return None
+
+
+def find_template_file():
+    """Finds your uploaded PNG template inside the Template folder."""
+    exact_candidates = ["Template/Template.png", "Template/template.png"]
+    for path in exact_candidates:
+        if os.path.exists(path):
+            print(f"Found exact template: {path}")
+            return path
+
+    for pattern in ["Template/*.png", "template/*.png", "Templates/*.png", "*.png"]:
+        matches = glob.glob(pattern)
+        if matches:
+            print(f"Found template via folder scan: {matches[0]}")
+            return matches[0]
+
+    raise FileNotFoundError(
+        "Could not find your template PNG! Make sure 'Template/Template.png' is committed in the repo."
+    )
+
+
+def sanitize_filename(name):
+    """Cleans the video ID so it is safe to use as an .mp4 filename."""
+    cleaned = re.sub(r'[\\/*?:"<>| ]+', "_", str(name).strip())
+    return cleaned if cleaned else "meme_video"
+
+
+def get_next_video_from_sheet():
+    """Reads the next pending row and distinguishes 'Custom_Caption' from 'Generated Caption'."""
+    if not gc:
+        raise RuntimeError("Google Service Account (GCP_SA_KEY) is required to read the spreadsheet.")
+
+    try:
+        try:
+            sh = gc.open(SHEET_NAME)
+        except gspread.SpreadsheetNotFound:
+            all_sheets = gc.openall()
+            if not all_sheets:
+                raise RuntimeError("No Google Sheets found! Share your sheet with the Service Account email.")
+            sh = all_sheets[0]
+            print(f"Opened shared spreadsheet: '{sh.title}'")
+
+        worksheet = sh.sheet1
+        rows = worksheet.get_all_values()
+        if len(rows) < 2:
+            raise RuntimeError("Spreadsheet has no data rows!")
+
+        headers = [h.strip().lower() for h in rows[0]]
+        
+        id_col = next((i for i, h in enumerate(headers) if "id" in h or "name" in h or "code" in h), None)
+        url_col = next((i for i, h in enumerate(headers) if "url" in h or "link" in h or "source" in h), 0)
+        status_col = next((i for i, h in enumerate(headers) if "status" in h or "state" in h or "done" in h), None)
+        gen_caption_col = next((i for i, h in enumerate(headers) if "generated" in h), None)
+        custom_hashtags_col = next((i for i, h in enumerate(headers) if "hashtag" in h), None)
+        custom_caption_col = next(
+            (i for i, h in enumerate(headers) if ("custom" in h or "manual" in h or h == "caption") and "generated" not in h and "hashtag" not in h),
+            None
+        )
+
+        # Add 'Custom_Caption' column automatically if missing
+        if custom_caption_col is None:
+            custom_caption_col = len(rows[0])
+            worksheet.update_cell(1, custom_caption_col + 1, "Custom_Caption")
+            print("Added 'Custom_Caption' column to Row 1 of your Google Sheet!")
+
+        for row_idx in range(1, len(rows)):
+            row = rows[row_idx]
+            status_val = row[status_col].strip().lower() if (status_col is not None and status_col < len(row)) else ""
+            if status_val in ("done", "completed", "published", "processed", "error"):
+                continue
+
+            video_url = row[url_col].strip() if url_col < len(row) else ""
+            if not video_url.startswith("http"):
+                video_url = next((cell.strip() for cell in row if cell.strip().startswith("http")), "")
+
+            if video_url:
+                raw_id = row[id_col].strip() if (id_col is not None and id_col < len(row) and row[id_col].strip()) else f"video_row_{row_idx + 1}"
+                video_id = sanitize_filename(raw_id)
+                custom_caption = row[custom_caption_col].strip() if (custom_caption_col is not None and custom_caption_col < len(row)) else ""
+                custom_hashtags = row[custom_hashtags_col].strip() if (custom_hashtags_col is not None and custom_hashtags_col < len(row)) else ""
+
+                print(f"Found video in Row {row_idx + 1} | ID: {video_id} | URL: {video_url}")
+                if custom_caption:
+                    print(f"Using Custom_Caption from sheet: '{custom_caption}'")
+                if custom_hashtags:
+                    print(f"Using Custom Hashtags from sheet: '{custom_hashtags}'")
+                return worksheet, row_idx + 1, status_col, gen_caption_col, video_url, video_id, custom_caption, custom_hashtags
+
+        raise RuntimeError("No unprocessed video URLs left in the spreadsheet!")
+    except Exception as e:
+        raise RuntimeError(f"Error reading Google Sheet: {e}")
+
+
+import urllib.error
+
+
+def _post_cobalt_json(endpoint_url, payload_bytes, headers, timeout=90):
+    req = urllib.request.Request(
+        endpoint_url,
+        data=payload_bytes,
+        headers=headers,
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as response:
+        raw_body = response.read().decode("utf-8", errors="replace")
+        return json.loads(raw_body)
+
+
+def download_facebook_video(video_url, output_path="input.mp4"):
+    """Downloads the video using Cobalt API, falling back to yt-dlp if needed."""
+    if os.path.exists(output_path):
+        os.remove(output_path)
+
+    print(f"Downloading video from: {video_url} ...")
+
+    base_url = os.environ.get(
+        "COBALT_API_URL", "https://my-cobalt-api-tmzu.onrender.com"
+    ).rstrip("/")
+    candidate_endpoints = [
+        "https://my-cobalt-api-tmzu.onrender.com/",
+    ]
+
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+    payload = json.dumps({
+        "url": video_url,
+        "videoQuality": "1080",
+        "filenameStyle": "basic",
+    }).encode("utf-8")
+
+    try:
+        last_err = None
+        for endpoint_url in candidate_endpoints:
+            try:
+                print(f"Sending request to Cobalt API: {endpoint_url}")
+                res_data = _post_cobalt_json(endpoint_url, payload, headers, timeout=90)
+                status = res_data.get("status")
+                direct_url = res_data.get("url")
+
+                if status in ("tunnel", "redirect", "picker") and direct_url:
+                    print(f"Cobalt succeeded ({status}). Downloading file...")
+                    dl_req = urllib.request.Request(
+                        direct_url, headers={"User-Agent": headers["User-Agent"]}
+                    )
+                    with urllib.request.urlopen(dl_req, timeout=120) as dl_resp, open(
+                        output_path, "wb"
+                    ) as f:
+                        while True:
+                            chunk = dl_resp.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            f.write(chunk)
+                    print(f"Successfully downloaded video to {output_path}")
+                    return
+
+                print(f"Cobalt instance at {endpoint_url} returned status '{status}': {res_data}")
+                last_err = RuntimeError(f"Cobalt API returned unexpected status {status}")
+            except urllib.error.HTTPError as http_err:
+                err_body = http_err.read().decode("utf-8", errors="replace")[:300]
+                print(
+                    f"Cobalt HTTP {http_err.code} ({http_err.reason}) at {endpoint_url}: {err_body}"
+                )
+                last_err = http_err
+            except Exception as req_err:
+                print(f"Cobalt request error at {endpoint_url}: {req_err}")
+                last_err = req_err
+
+        raise last_err or RuntimeError("All Cobalt endpoints failed")
+    except Exception as e:
+        print(f"Cobalt API failed: {e}")
+        print("Falling back to yt-dlp...")
+        cmd = [
+            "yt-dlp",
+            "-f",
+            "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best",
+            "--merge-output-format",
+            "mp4",
+            "-o",
+            output_path,
+            "--no-playlist",
+        ]
+        if YT_COOKIES_FILE and os.path.exists(YT_COOKIES_FILE):
+            cmd.extend(["--cookies", YT_COOKIES_FILE])
+            print(f"Using cookies file: {YT_COOKIES_FILE}")
+        cmd.append(video_url)
+
+        subprocess.run(cmd, check=True)
+        print(f"Successfully downloaded video to {output_path}")
+
+def prepare_ai_video(input_video, ai_video_path="ai_clip.mp4"):
+    """Converts the video to a fast, lightweight H.264 clip so Gemini Files API processes it quickly and reliably."""
+    cmd = [
+        "ffmpeg", "-y", "-i", input_video,
+        "-vf", "scale=480:-2",
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "28",
+        "-c:a", "aac", "-b:a", "64k",
+        ai_video_path
+    ]
+    subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+    return ai_video_path
+
+
+def generate_meme_text(video_path):
+    """Watches the full video via Files API (with 500/timeout protection) and falls back to 5-frame arc vision."""    
+    prompt = (
+        "Watch this entire lifestyle or relationship video clip carefully from start to finish (including the people, "
+        "facial reactions, dialogue/audio, and any on-screen text). "
+        "Write a relatable, viral Twitter/Instagram-style lifestyle or relationship meme header caption that directly matches "
+        "the exact situation, awkward moment, or dynamic in this video.\n"
+        "Rules:\n"
+        "- Write in casual, relatable internet slang starting with 'when...', 'me...', 'bro...', or 'pov:'.\n"
+        "- Keep it punchy and short: strictly 7 to 11 words total (under 55 characters) so every word fits cleanly on 2 lines.\n"
+        "- Do NOT include emojis inside the 'caption' text; put ONE unique, highly expressive, and randomly chosen emoji that matches the vibe (e.g. 😤, 😭, 💀, 🤫, 😂, 🔥, 🙄, 🤡, 🥶, 🫠, 🚩, 👀, 💔) in the 'emoji' field. Avoid always using the same emoji.\n"
+        "- Return strictly valid JSON with keys 'caption' and 'emoji'."
+    )
+
+    ai_clip = prepare_ai_video(video_path)
+    uploaded_video = None
+    models_to_try = [
+        "gemini-3.8-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.8-flash",
+        "gemini-3.5-flash-lite",
+    ]
+
+    # Primary Path: Full video upload with full 500/timeout protection
+    try:
+        print("Uploading full video clip to Gemini for complete visual analysis...")
+        uploaded_video = ai_client.files.upload(file=ai_clip)
+        wait_seconds = 0
+        while uploaded_video.state.name == "PROCESSING" and wait_seconds < 30:
+            time.sleep(3)
+            wait_seconds += 3
+            try:
+                uploaded_video = ai_client.files.get(name=uploaded_video.name)
+            except Exception as poll_err:
+                print(f"Transient polling blip ({poll_err}), retrying poll...")
+                time.sleep(2)
+
+        if uploaded_video.state.name != "ACTIVE":
+            raise TimeoutError(f"Video state '{uploaded_video.state.name}' after {wait_seconds}s")
+
+        for idx, model_name in enumerate(models_to_try):
+            try:
+                print(f"Analyzing full video with {model_name} (attempt {idx + 1}/{len(models_to_try)})...")
+                response = ai_client.models.generate_content(
+                    model=model_name,
+                    contents=[uploaded_video, prompt],
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=0.95
+                    )
+                )
+                data = json.loads(response.text)
+                caption_out = data.get("caption", "").strip()
+                emoji_out = data.get("emoji", "😭").strip()
+                if caption_out:
+                    return caption_out, emoji_out
+            except Exception as api_err:
+                print(f"{model_name} attempt {idx + 1} error: {api_err}")
+                if idx < len(models_to_try) - 1:
+                    time.sleep(3)
+    except Exception as outer_err:
+        print(f"Full-video upload fallback triggered ({outer_err})—switching to 5-frame arc vision...")
+        # Fallback Path: Extract 5 frames across the full clip so Gemini still sees start-to-finish action
+        probe_cmd = [
+            "ffprobe", "-v", "error", "-show_entries", "format=duration",
+            "-of", "default=noprint_wrappers=1:nokey=1", video_path
+        ]
+        try:
+            dur = float(subprocess.check_output(probe_cmd).decode("utf-8").strip() or 10.0)
+        except Exception:
+            dur = 10.0
+
+        frame_contents = []
+        for idx, pct in enumerate([0.15, 0.35, 0.50, 0.65, 0.85]):
+            fp = f"fallback_frame_{idx}.jpg"
+            ts = max(0.3, dur * pct)
+            subprocess.run(
+                ["ffmpeg", "-y", "-ss", f"{ts:.2f}", "-i", video_path, "-frames:v", "1", "-q:v", "4", fp],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
+            if os.path.exists(fp) and os.path.getsize(fp) > 500:
+                with open(fp, "rb") as f:
+                    frame_contents.append(types.Part.from_bytes(data=f.read(), mime_type="image/jpeg"))
+                os.remove(fp)
+
+        frame_contents.append(prompt)
+        for model_name in ["gemini-3.8-flash", "gemini-3.5-flash-lite"]:
+            try:
+                print(f"Analyzing 5-frame sequence with {model_name}...")
+                response = ai_client.models.generate_content(
+                    model=model_name,
+                    contents=frame_contents,
+                    config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.95)
+                )
+                data = json.loads(response.text)
+                if data.get("caption", "").strip():
+                    return data["caption"].strip(), data.get("emoji", "😭").strip()
+            except Exception as fb_err:
+                print(f"Fallback frame vision error ({model_name}): {fb_err}")
+    finally:
+        if uploaded_video:
+            try:
+                ai_client.files.delete(name=uploaded_video.name)
+            except Exception:
+                pass
+        if os.path.exists(ai_clip):
+            os.remove(ai_clip)
+
+    raise RuntimeError("Gemini failed to generate a caption across both full-video and 5-frame modes.")
+
+
+def extract_caption_and_emoji(raw_text, default_emoji="😤"):
+    """Separates any trailing emoji from custom sheet text so it can be rendered as a color PNG."""
+    emojis_found = re.findall(r'[^\x00-\x7F]', raw_text)
+    clean_text = re.sub(r'[^\x00-\x7F]+', '', raw_text).strip()
+    chosen_emoji = emojis_found[-1] if emojis_found else default_emoji
+    return clean_text, chosen_emoji
+
+
+def format_caption_lines(text, max_chars=MAX_CHARS_PER_LINE):
+    """Splits the caption cleanly into up to 2 balanced lines without chopping words."""
+    words = text.strip().split()
+    if len(" ".join(words)) <= max_chars:
+        return [" ".join(words)]
+
+    # Split near the middle so both lines look balanced
+    mid = len(words) // 2
+    best_split = mid
+    for i in range(1, len(words)):
+        l1 = " ".join(words[:i])
+        l2 = " ".join(words[i:])
+        if len(l1) <= max_chars and len(l2) <= max_chars:
+            if abs(len(l1) - len(l2)) < abs(len(" ".join(words[:best_split])) - len(" ".join(words[best_split:]))):
+                best_split = i
+
+    line1 = " ".join(words[:best_split])
+    line2 = " ".join(words[best_split:])
+    if len(line2) > max_chars:
+        wrapped = textwrap.wrap(" ".join(words), width=max_chars)
+        return wrapped[:2]
+    return [line1, line2]
+
+
+def escape_ffmpeg_text(text):
+    """Escapes characters so FFmpeg drawtext doesn't break."""
+    return (
+        text.replace("\\", "\\\\")
+        .replace("'", "\u2019")
+        .replace(":", "\\:")
+        .replace("%", "\\%")
+    )
+
+
+def measure_line_width_freetype(line_str, font_path, font_size):
+    """Measures the total pixel width of an entire line safely via FreeType or fallback."""
+    import ctypes
+    try:
+        ft = ctypes.CDLL("libfreetype.so.6")
+        lib = ctypes.c_void_p()
+        if ft.FT_Init_FreeType(ctypes.byref(lib)) == 0:
+            face = ctypes.c_void_p()
+            if ft.FT_New_Face(lib, font_path.encode("utf-8"), 0, ctypes.byref(face)) == 0:
+                ft.FT_Set_Pixel_Sizes(face, 0, font_size)
+                total_px = 0
+                for ch in line_str:
+                    if ft.FT_Load_Char(face, ord(ch), 0) == 0:
+                        slot_ptr = ctypes.c_void_p.from_address(face.value + 152).value
+                        adv_x = ctypes.c_long.from_address(slot_ptr + 128).value
+                        total_px += adv_x >> 6
+                ft.FT_Done_Face(face)
+                ft.FT_Done_FreeType(lib)
+                if total_px > 0:
+                    return total_px
+    except Exception:
+        pass
+    # Accurate fallback for Play-Bold (~0.54x font size average advance)
+    return int(len(line_str) * (font_size * 0.54))
+
+
+def build_meme_video(template_path, input_video, output_video, caption_text, emoji_png=None, font_path=""):
+    """Renders a 9:16 vertical Short (1080x1920) with a 1:1 square inner video and laser-straight white text."""
+    lines = format_caption_lines(caption_text, max_chars=MAX_CHARS_PER_LINE)
+    font_opt = f"fontfile={font_path}:" if font_path else ""
+    has_emoji = bool(emoji_png and os.path.exists(emoji_png))
+
+    drawtext_list = []
+    emoji_x = CANVAS_W // 2
+    emoji_y = TEXT_Y_LINE1
+
+    for line_idx, line_str in enumerate(lines[:2]):
+        y_pos = TEXT_Y_LINE1 if line_idx == 0 else TEXT_Y_LINE2
+        is_last_line = (line_idx == len(lines[:2]) - 1)
+        safe_line = escape_ffmpeg_text(line_str)
+
+        if is_last_line and has_emoji:
+            # Shift the centered text slightly left by half the emoji + gap so text + emoji together are dead-center
+            line_w = measure_line_width_freetype(line_str, font_path, FONT_SIZE)
+            total_block_w = line_w + EMOJI_GAP + EMOJI_SIZE
+            text_x = max(40, (CANVAS_W - total_block_w) // 2)
+
+            drawtext_list.append(
+                f"drawtext={font_opt}text='{safe_line}':fontcolor=white:fontsize={FONT_SIZE}:x={text_x}:y={y_pos}"
+            )
+            emoji_x = min(CANVAS_W - EMOJI_SIZE - 20, text_x + line_w + EMOJI_GAP)
+            emoji_y = y_pos - 4
+        else:
+            # Render the entire line in a single pass using FFmpeg's native text width (tw) centering
+            drawtext_list.append(
+                f"drawtext={font_opt}text='{safe_line}':fontcolor=white:fontsize={FONT_SIZE}:x=(w-tw)/2:y={y_pos}"
+            )
+
+    drawtext_chain = "[comp]" + ",".join(drawtext_list)
+
+    cmd = [
+        "ffmpeg", "-y",
+        "-loop", "1", "-i", template_path,
+        "-i", input_video,
+    ]
+
+    base_filters = (
+        f"color=c=black:s={CANVAS_W}x{CANVAS_H}[canvas];"
+        f"[0:v]scale={CANVAS_W}:{CANVAS_H}[card];"
+        "[canvas][card]overlay=0:0[base];"
+        f"[1:v]crop=w='min(iw,ih)':h='min(ih,iw)':x='(iw-min(iw,ih))/2':y='(ih-min(ih,iw))/2',scale={VIDEO_W}:{VIDEO_H}[vid11];"
+        f"[base][vid11]overlay={VIDEO_X}:{VIDEO_Y}:shortest=1[comp];"
+    )
+
+    if has_emoji:
+        cmd.extend(["-i", emoji_png])
+        filter_complex = (
+            base_filters
+            + drawtext_chain + "[txt];"
+            f"[2:v]scale={EMOJI_SIZE}:{EMOJI_SIZE}[emj];"
+            f"[txt][emj]overlay={emoji_x}:{emoji_y}[v]"
+        )
+    else:
+        filter_complex = base_filters + drawtext_chain + "[v]"
+
+    cmd.extend([
+        "-filter_complex", filter_complex,
+        "-map", "[v]",
+        "-map", "1:a?",
+        "-c:v", "libx264",
+        "-preset", "faster",
+        "-crf", "28",
+        "-pix_fmt", "yuv420p",
+        "-c:a", "aac",
+        "-b:a", "96k",
+        "-shortest",
+        output_video
+    ])
+
+    subprocess.run(cmd, check=True)
+    print(f"Final 9:16 Short (with 1:1 square inner video) saved to {output_video}")
+
+
+def upload_to_drive(file_path, folder_id="", drive_filename=None):
+    """Uploads the generated .mp4 video to Google Drive and shares it with your personal Gmail."""
+    if not creds:
+        print("No GCP credentials available to upload to Drive.")
+        return
+
+    access_token = creds.get_access_token().access_token
+    final_name = drive_filename if drive_filename else os.path.basename(file_path)
+    
+    metadata = {"name": final_name}
+    if folder_id:
+        metadata["parents"] = [folder_id]
+
+    boundary = "===meme_bot_boundary==="
+    with open(file_path, "rb") as f:
+        video_data = f.read()
+
+    body = (
+        f"--{boundary}\r\n"
+        f"Content-Type: application/json; charset=UTF-8\r\n\r\n"
+        f"{json.dumps(metadata)}\r\n"
+        f"--{boundary}\r\n"
+        f"Content-Type: video/mp4\r\n\r\n"
+    ).encode("utf-8") + video_data + f"\r\n--{boundary}--\r\n".encode("utf-8")
+
+    url = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name,webViewLink"
+    req = urllib.request.Request(url, data=body, method="POST")
+    req.add_header("Authorization", f"Bearer {access_token}")
+    req.add_header("Content-Type", "multipart/related; boundary={boundary}")
+
+    try:
+        with urllib.request.urlopen(req) as resp:
+            result = json.loads(resp.read().decode("utf-8"))
+            uploaded_id = result.get("id")
+            print(f"Successfully uploaded '{result.get('name')}' to Google Drive!")
+            print("View Link:", result.get("webViewLink"))
+
+            if uploaded_id and USER_EMAIL and "YOUR_PERSONAL_GMAIL" not in USER_EMAIL:
+                perm_url = f"https://www.googleapis.com/drive/v3/files/{uploaded_id}/permissions?supportsAllDrives=true&sendNotificationEmail=false"
+                perm_data = json.dumps({
+                    "type": "user",
+                    "role": "writer",
+                    "emailAddress": USER_EMAIL
+                }).encode("utf-8")
+                perm_req = urllib.request.Request(perm_url, data=perm_data, method="POST")
+                perm_req.add_header("Authorization", f"Bearer {access_token}")
+                perm_req.add_header("Content-Type", "application/json")
+                with urllib.request.urlopen(perm_req) as perm_resp:
+                    perm_resp.read()
+                print(f"Granted Editor access to {USER_EMAIL}!")
+
+    except urllib.error.HTTPError as e:
+        error_msg = e.read().decode("utf-8")
+        print(f"Drive Upload Failed ({e.code}): {error_msg}")
+        raise RuntimeError(f"Google Drive upload failed: {error_msg}")
+
+def extract_frames_from_video(video_path, num_frames=3, output_prefix="frame"):
+    """Extracts evenly spaced frames from a video using FFmpeg."""
+    print(f"Extracting {num_frames} evenly spaced frames from {video_path}...")
+    probe_cmd = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", video_path]
+    try:
+        duration = float(subprocess.check_output(probe_cmd).decode("utf-8").strip())
+    except Exception as e:
+        print(f"Could not determine duration, defaulting to 10s: {e}")
+        duration = 10.0
+    
+    interval = duration / (num_frames + 1)
+    extracted_paths = []
+    
+    for i in range(num_frames):
+        timestamp = interval * (i + 1)
+        output_path = f"{output_prefix}_{i+1}.jpg"
+        cmd = [
+            "ffmpeg", "-y", "-ss", f"{timestamp:.2f}", "-i", video_path,
+            "-frames:v", "1", "-q:v", "2", output_path
+        ]
+        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+        if os.path.exists(output_path):
+            extracted_paths.append(output_path)
+            print(f"Extracted frame at {timestamp:.2f}s to {output_path}")
+            
+    return extracted_paths
+    
 def main():
-    print("Mr. Boylee Social Media Automation — main.py ready")
+    print("1. Locating custom template & Play-Bold font...")
+    template_path = find_template_file()
+    font_path = ensure_play_bold_font()
+
+    print("2. Fetching Facebook video link, Video ID & optional Custom_Caption from Google Sheet...")
+    worksheet, row_number, status_col, gen_caption_col, video_url, video_id, custom_caption, custom_hashtags = get_next_video_from_sheet()
+
+    input_video = "input.mp4"
+    output_video = "output_meme.mp4"
+    drive_video_name = f"{video_id}.mp4"
+
+    print("3. Downloading video with yt-dlp...")
+    try:
+        download_facebook_video(video_url, input_video)
+    except Exception as e:
+        print(f"Skipping video due to download error: {e}")
+        if status_col is not None:
+            worksheet.update_cell(row_number, status_col + 1, "Error")
+            print(f"Marked Row {row_number} as 'Error' in Google Sheet.")
+        return
+
+    if custom_caption:
+        print("4. Using your Custom_Caption from Google Sheet...")
+        caption, emoji_char = extract_caption_and_emoji(custom_caption)
+    else:
+        print("4. Uploading full video & generating scene-specific meme caption + emoji with Gemini...")
+        caption, emoji_char = generate_meme_text(input_video)
+
+    full_caption_record = f"{caption} {emoji_char}".strip()
+    print(f"Final Caption: '{full_caption_record}'")
+    emoji_png = fetch_emoji_png(emoji_char)
+
+    print("5. Building final meme video with FFmpeg...")
+    build_meme_video(
+        template_path,
+        input_video,
+        output_video,
+        caption,
+        emoji_png=emoji_png,
+        font_path=font_path
+    )
+
+    # --- PASTE THIS NEW BLOCK HERE ---
+    print("5.5. Extracting images from the final video for carousels/posts...")
+    extracted_images = extract_frames_from_video(output_video, num_frames=3, output_prefix=video_id)
+    # ---------------------------------
+
+    print("6. Publishing Reel to Gaming Memes Facebook Page...")
+    publish_results = publish_all(output_video, full_caption_record, extracted_images, custom_hashtags=custom_hashtags)
+    if publish_results:
+        print(f"Publish results: {publish_results}")
+
+    if DRIVE_FOLDER_ID:
+        print(f"7. Uploading to Google Drive as '{drive_video_name}'...")
+        upload_to_drive(output_video, DRIVE_FOLDER_ID, drive_filename=drive_video_name)
+    else:
+        print("DRIVE_FOLDER_ID disabled/unset. Skipping Google Drive upload.")
+
+    # Write the generated caption back to the sheet if 'Generated Caption' column exists
+    if gen_caption_col is not None:
+        worksheet.update_cell(row_number, gen_caption_col + 1, full_caption_record)
+        print(f"Saved caption to 'Generated Caption' column in Row {row_number}.")
+
+    if status_col is not None:
+        worksheet.update_cell(row_number, status_col + 1, "Done")
+        print(f"Marked Row {row_number} as 'Done' in Google Sheet.")
+
 
 if __name__ == "__main__":
     main()
@@ -203,18 +930,220 @@ if __name__ == "__main__":
         </div>
         <button class="copy-btn" onclick="copyCode(this, 'code-scraper')">Copy Code</button>
       </div>
-      <pre><code id="code-scraper"># Paste your production scraper.py code here
-# Edit your niche search queries / keywords below:
-NICHE_QUERIES = [
-    "your niche query 1",
-    "your niche query 2",
+      <pre><code id="code-scraper">
+import os
+import json
+import subprocess
+from datetime import datetime, timezone
+import gspread
+from google.oauth2.service_account import Credentials
+
+# --- 1. TARGET SOURCES ---
+# Add or remove profile/page URLs here anytime
+SOURCES = [
+    {"url": "https://www.tiktok.com/@x.hura907", "platform": "TikTok"},
+    {"url": "https://www.tiktok.com/@luizafilmz", "platform": "TikTok"},
+    {"url": "https://www.facebook.com/dantasgg", "platform": "Facebook"},
 ]
 
-def run_scraper():
-    print("Scraping clips for:", NICHE_QUERIES)
+# Optional YouTube search queries (set to [] to disable YouTube)
+YOUTUBE_QUERIES = [
+    "funny relationship moments",
+    "relatable couple comedy",
+    "POV funny relationship",
+    "awkward social situations",
+    "dating stories funny",
+    "lifestyle vlog funny moments",
+    "expectations vs reality relationship",
+    "everyday life funny moments",
+    "relatable struggles comedy",
+    "husband and wife funny moments",
+    "friend group funny dynamics",
+    "POV daily life humor"
+]
+
+FETCH_PER_SOURCE = 5           # Fetch just a few from each source to ensure variety
+MAX_DURATION_SEC = 70          # Skip videos longer than 70 seconds
+MAX_NEW_PER_RUN = 20           # Max new rows added per scraper run
+SHEET_TAB_NAME = "Generator"   # Target tab in Content Loop Engine
+
+
+def get_sheet():
+    scopes = [
+        "https://www.googleapis.com/auth/spreadsheets",
+        "https://www.googleapis.com/auth/drive",
+    ]
+    creds_json = json.loads(os.environ["GOOGLE_SHEETS_CREDENTIALS"])
+    creds = Credentials.from_service_account_info(creds_json, scopes=scopes)
+    client = gspread.authorize(creds)
+
+    sheet_id = os.environ.get("GOOGLE_SHEET_ID") or os.environ.get("SPREADSHEET_ID")
+    if not sheet_id:
+        raise ValueError("Missing GOOGLE_SHEET_ID or SPREADSHEET_ID environment variable.")
+
+    return client.open_by_key(sheet_id).worksheet(SHEET_TAB_NAME)
+
+
+def fetch_videos(target_url, limit=5):
+    """Uses yt-dlp flat-playlist to grab recent video URLs without downloading."""
+    cmd = [
+        "yt-dlp",
+        "--flat-playlist",
+        "--dump-single-json",
+        "--playlist-end", str(limit),
+        "--no-warnings",
+        "--ignore-errors",
+        target_url,
+    ]
+    result = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+    if not result.stdout.strip():
+        return []
+
+    try:
+        data = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        return []
+
+    if not isinstance(data, dict):
+        if result.stderr.strip():
+            print(f"yt-dlp warning/error for {target_url}: {result.stderr.strip()}")
+        return []
+
+    entries = data.get("entries") or []
+    videos = []
+    for entry in entries:
+        if not entry:
+            continue
+        duration = entry.get("duration")
+        if duration and duration > MAX_DURATION_SEC:
+            continue
+
+        video_url = entry.get("webpage_url") or entry.get("url")
+        if not video_url:
+            continue
+
+        # Ensure full YouTube URL if yt-dlp returns only an ID
+        if len(video_url) == 11 and "http" not in video_url:
+            video_url = f"https://www.youtube.com/shorts/{video_url}"
+
+        videos.append(video_url.split("?")[0] if "tiktok.com" in video_url else video_url)
+
+    return videos
+
+
+def get_next_cl_number(existing_ids):
+    max_num = 0
+    for vid_id in existing_ids:
+        vid_id = str(vid_id).strip().upper()
+        if (vid_id.startswith("CL") or vid_id.startswith("GM")) and vid_id[2:].isdigit():
+            max_num = max(max_num, int(vid_id[2:]))
+    return max_num + 1
+
+
+def inherit_row_styling(sheet, start_row_1indexed, num_rows):
+    """Copies formatting and data validation dropdowns from Row 2 onto newly added rows."""
+    if start_row_1indexed <= 2 or num_rows <= 0:
+        return
+
+    sheet_id = sheet.id
+    # Google Sheets API uses 0-based indexing: Row 2 is index 1
+    source_range = {
+        "sheetId": sheet_id,
+        "startRowIndex": 1,
+        "endRowIndex": 2,
+        "startColumnIndex": 0,
+        "endColumnIndex": 9,
+    }
+    dest_range = {
+        "sheetId": sheet_id,
+        "startRowIndex": start_row_1indexed - 1,
+        "endRowIndex": (start_row_1indexed - 1) + num_rows,
+        "startColumnIndex": 0,
+        "endColumnIndex": 9,
+    }
+
+    requests = [
+        {
+            "copyPaste": {
+                "source": source_range,
+                "destination": dest_range,
+                "pasteType": "PASTE_FORMAT",
+            }
+        },
+        {
+            "copyPaste": {
+                "source": source_range,
+                "destination": dest_range,
+                "pasteType": "PASTE_DATA_VALIDATION",
+            }
+        },
+    ]
+    sheet.spreadsheet.batch_update({"requests": requests})
+
+
+def main():
+    sheet = get_sheet()
+    all_rows = sheet.get_all_values()
+
+    existing_ids = [row[0] for row in all_rows[1:] if len(row) > 0]
+    # Source_URL is column index 3 (4th column)
+    existing_urls = {row[3].strip() for row in all_rows[1:] if len(row) > 3 and row[3].strip()}
+
+    next_num = get_next_cl_number(existing_ids)
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+    # Store batches of videos from each source to mix them up
+    all_pools = []
+
+    # 1. Search YouTube FIRST to prioritize it
+    for query in YOUTUBE_QUERIES:
+        print(f"Searching YouTube: {query}")
+        urls = fetch_videos(f"ytsearch{FETCH_PER_SOURCE}:{query}", FETCH_PER_SOURCE)
+        if urls:
+            all_pools.append([(u, "YouTube") for u in urls])
+
+    # 2. Scrape other SOURCES next
+    for src in SOURCES:
+        print(f"Scraping {src['platform']}: {src['url']}")
+        urls = fetch_videos(src["url"], FETCH_PER_SOURCE)
+        if urls:
+            all_pools.append([(u, src["platform"]) for u in urls])
+
+    # 3. Interleave the results (Round-Robin) to guarantee variety
+    candidates = []
+    while all_pools:
+        for pool in all_pools[:]:  # Iterate over a shallow copy
+            if pool:
+                candidates.append(pool.pop(0))
+            if not pool:
+                all_pools.remove(pool)
+
+    # 4. Filter against existing videos and add to Google Sheets
+    new_rows = []
+    for url, platform in candidates:
+        if len(new_rows) >= MAX_NEW_PER_RUN:
+            break
+        if url in existing_urls:
+            continue
+
+        existing_urls.add(url)
+        video_id = f"CL{next_num:03d}"
+        next_num += 1
+
+        # Columns: Video_ID | Custom_Caption | Custom_Hashtags | Source_URL | Source_Platform | Processing_Status | Times_Used | Date_Added | Date_Last_Used
+        new_rows.append([video_id, "", "", url, platform, "Pending", 0, today_str, ""])
+
+    if new_rows:
+        start_row = len(all_rows) + 1
+        sheet.append_rows(new_rows, value_input_option="USER_ENTERED")
+        inherit_row_styling(sheet, start_row, len(new_rows))
+        print(f"Added {len(new_rows)} new videos to {SHEET_TAB_NAME} with inherited styling.")
+    else:
+        print("No new unique videos found this run.")
+
 
 if __name__ == "__main__":
-    run_scraper()
+    main()
 </code></pre>
     </section>
 
@@ -227,17 +1156,303 @@ if __name__ == "__main__":
         </div>
         <button class="copy-btn" onclick="copyCode(this, 'code-publisher')">Copy Code</button>
       </div>
-      <pre><code id="code-publisher"># Paste your production social_publisher.py code here
+      <pre><code id="code-publisher">
 import os
-import requests
+import re
+import json
+import time
+import hashlib
+import urllib.request
+import requests  # Used for multipart uploads to Cloudinary and Make.com
 
-def publish_to_make(payload: dict):
-    webhook_url = os.environ.get("MAKE_WEBHOOK_URL")
-    if not webhook_url:
-        raise ValueError("Missing MAKE_WEBHOOK_URL secret")
-    resp = requests.post(webhook_url, json=payload, timeout=30)
-    resp.raise_for_status()
-    return resp.status_code
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+MAKE_WEBHOOK_URL = os.environ.get("MAKE_WEBHOOK_URL", "").strip()
+
+CLOUDINARY_CLOUD_NAME = os.environ.get("CLOUDINARY_CLOUD_NAME", "").strip()
+CLOUDINARY_API_KEY = os.environ.get("CLOUDINARY_API_KEY", "").strip()
+CLOUDINARY_API_SECRET = os.environ.get("CLOUDINARY_API_SECRET", "").strip()
+
+MAX_YOUTUBE_TITLE_LEN = 100
+MAX_YOUTUBE_DESC_LEN = 5000
+
+
+def _sanitize_youtube_text(text, max_len):
+    """Sanitizes text for YouTube fields and enforces a strict character limit."""
+    cleaned = (text or "").replace("<", "").replace(">", "").strip()
+    if len(cleaned) <= max_len:
+        return cleaned
+    return cleaned[: max_len - 3].rstrip() + "..."
+
+
+def _build_youtube_title(caption_text):
+    """Builds a clean YouTube title capped at 100 characters."""
+    single_line = " ".join((caption_text or "").splitlines()).strip()
+    if not single_line:
+        single_line = "Relatable Comedy Clip"
+    return _sanitize_youtube_text(single_line, MAX_YOUTUBE_TITLE_LEN)
+
+
+def _parse_custom_hashtags(custom_hashtags):
+    """Extracts supplied hashtags verbatim without duplicates."""
+    if not custom_hashtags:
+        return []
+    parsed = []
+    seen_lower = set()
+    for token in re.split(r"[\s,]+", custom_hashtags.strip()):
+        if not token:
+            continue
+        tag = token if token.startswith("#") else f"#{token}"
+        if tag.lower() not in seen_lower:
+            parsed.append(tag)
+            seen_lower.add(tag.lower())
+    return parsed
+
+
+def generate_dynamic_hashtags(caption_text, custom_hashtags=""):
+    """Preserves supplied custom hashtags verbatim and tops up with Gemini tags to 4-5 total."""
+    supplied_tags = _parse_custom_hashtags(custom_hashtags)
+    target_total = 5
+    needed = max(0, target_total - len(supplied_tags))
+
+    if needed == 0:
+        return " ".join(supplied_tags)
+
+    fallback_pool = ["#relatable", "#comedy", "#lifestyle", "#reels", "#funny"]
+
+    if not GEMINI_API_KEY:
+        final_tags = list(supplied_tags)
+        seen_lower = {t.lower() for t in final_tags}
+        for fb in fallback_pool:
+            if fb.lower() not in seen_lower:
+                final_tags.append(fb)
+                seen_lower.add(fb.lower())
+            if len(final_tags) >= target_total:
+                break
+        return " ".join(final_tags)
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={GEMINI_API_KEY}"
+
+    if supplied_tags:
+        prompt = (
+            f"Generate {needed} additional relevant, trending lifestyle and comedy hashtags for a video with this caption: '{caption_text}'. "
+            f"These hashtags are ALREADY included: {' '.join(supplied_tags)}. "
+            "Do NOT repeat any of those tags and do NOT include #bdgaming or gaming tags. "
+            "Include core tags like #relatable, #lifestyle, or #comedy if not already listed, plus tags matching the situation or joke. "
+            "Return ONLY the new hashtags separated by spaces, nothing else."
+        )
+    else:
+        prompt = (
+            f"Generate 5 relevant, trending hashtags for a funny, relatable lifestyle or relationship comedy video with this caption: '{caption_text}'. "
+            "Include core tags like #relatable, #lifestyle, and #comedy, plus 2-3 tags specific to the situation or joke in the caption. "
+            "Do NOT include #bdgaming or gaming tags. Return ONLY the hashtags separated by spaces, nothing else."
+        )
+
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}]
+    }
+
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST"
+    )
+
+    ai_tags = []
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            raw_tags = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            for token in re.split(r"[\s,]+", raw_tags):
+                if not token:
+                    continue
+                tag = token if token.startswith("#") else f"#{token}"
+                if tag.lower() != "#bdgaming":
+                    ai_tags.append(tag)
+    except Exception as e:
+        print(f"Dynamic hashtag generation failed ({e}), using fallback pool.")
+        ai_tags = fallback_pool
+
+    final_tags = list(supplied_tags)
+    seen_lower = {t.lower() for t in final_tags}
+
+    for tag in ai_tags + fallback_pool:
+        if tag.lower() not in seen_lower:
+            final_tags.append(tag)
+            seen_lower.add(tag.lower())
+        if len(final_tags) >= target_total:
+            break
+
+    return " ".join(final_tags)
+
+
+def generate_youtube_description(caption_text, hashtags=""):
+    """Generates a detailed YouTube description using Gemini based on the caption and hashtags."""
+    fallback_desc = f"{caption_text}\n\nWatch more gaming memes and clips!\n\n{hashtags}".strip()
+    if not GEMINI_API_KEY:
+        return _sanitize_youtube_text(fallback_desc, MAX_YOUTUBE_DESC_LEN)
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={GEMINI_API_KEY}"
+    prompt = (
+        f"Write an engaging, entertaining YouTube video description for a funny gaming meme based on this caption: '{caption_text}'. "
+        "Explain the joke/situation in a fun way, add 1-2 short lines encouraging viewers to like, comment, and subscribe for more gaming memes, "
+        f"and include these hashtags at the end: {hashtags}. "
+        "Do NOT use '<' or '>'. Keep it well under 5000 characters and return ONLY the description text."
+    )
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}]
+    }
+
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST"
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            desc = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            if desc:
+                return _sanitize_youtube_text(desc, MAX_YOUTUBE_DESC_LEN)
+    except Exception as e:
+        print(f"YouTube description generation failed ({e}), using fallback description.")
+
+    return _sanitize_youtube_text(fallback_desc, MAX_YOUTUBE_DESC_LEN)
+
+
+def upload_to_cloudinary(file_path, resource_type="image", folder="content_loop"):
+    """Uploads a local file to Cloudinary and returns its secure_url, or None on failure."""
+    if not (CLOUDINARY_CLOUD_NAME and CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET):
+        print("Cloudinary credentials missing. Skipping Cloudinary upload.")
+        return None
+
+    if not file_path or not os.path.exists(file_path):
+        return None
+
+    timestamp = int(time.time())
+    params_to_sign = f"folder={folder}&timestamp={timestamp}{CLOUDINARY_API_SECRET}"
+    signature = hashlib.sha1(params_to_sign.encode("utf-8")).hexdigest()
+
+    upload_url = f"https://api.cloudinary.com/v1_1/{CLOUDINARY_CLOUD_NAME}/{resource_type}/upload"
+    payload = {
+        "api_key": CLOUDINARY_API_KEY,
+        "timestamp": timestamp,
+        "signature": signature,
+        "folder": folder,
+    }
+
+    try:
+        with open(file_path, "rb") as f:
+            resp = requests.post(upload_url, data=payload, files={"file": f}, timeout=120)
+        resp.raise_for_status()
+        result = resp.json()
+        secure_url = result.get("secure_url")
+        if secure_url:
+            print(f"Uploaded to Cloudinary ({resource_type}): {secure_url}")
+            return secure_url
+    except Exception as e:
+        print(f"Cloudinary upload failed for {file_path} ({e}).")
+
+    return None
+
+
+def send_to_make_webhook(video_path, full_caption, image_paths=None, title=None, description=None):
+    """Fires Cloudinary URLs, caption, and extracted images to your Make.com Webhook without sending raw video bytes."""
+    if not MAKE_WEBHOOK_URL:
+        print("MAKE_WEBHOOK_URL not set. Skipping Make.com webhook delivery.")
+        return False
+
+    if image_paths is None:
+        image_paths = []
+
+    yt_title = _build_youtube_title(title if title is not None else full_caption)
+    yt_description = _sanitize_youtube_text(
+        description if description is not None else full_caption,
+        MAX_YOUTUBE_DESC_LEN,
+    )
+
+    # Upload video and images to Cloudinary to get public HTTPS URLs
+    video_url = upload_to_cloudinary(video_path, resource_type="video", folder="content_loop/videos")
+    if not video_url:
+        print("Warning: video_url was not returned by Cloudinary; Make.com will not receive a video URL.")
+
+    image_urls = []
+    for img_path in image_paths:
+        url = upload_to_cloudinary(img_path, resource_type="image", folder="content_loop/images")
+        if url:
+            image_urls.append(url)
+
+    print(f"Preparing payload for {video_path} (URL-only for video) and {len(image_paths)} images...")
+    opened_files = []
+    try:
+        files = {}
+
+        # Package ONLY extracted image files dynamically (no raw video file)
+        for i, img_path in enumerate(image_paths):
+            if os.path.exists(img_path):
+                img_f = open(img_path, 'rb')
+                opened_files.append(img_f)
+                files[f'image_{i+1}'] = (os.path.basename(img_path), img_f, 'image/jpeg')
+
+        data = {
+            'caption': full_caption,
+            'title': yt_title,
+            'description': yt_description,
+        }
+        if video_url:
+            data['video_url'] = video_url
+        for i, img_url in enumerate(image_urls):
+            data[f'image_{i+1}_url'] = img_url
+        if image_urls:
+            data['primary_image_url'] = image_urls[0]
+
+        print("Firing webhook POST to Make.com...")
+        if files:
+            response = requests.post(MAKE_WEBHOOK_URL, files=files, data=data, timeout=120)
+        else:
+            response = requests.post(MAKE_WEBHOOK_URL, data=data, timeout=120)
+
+        response.raise_for_status()
+
+        print("Webhook payload delivered successfully! Make.com has taken over.")
+        return True
+
+    except Exception as e:
+        print(f"Failed to deliver payload to webhook: {e}")
+        return False
+    finally:
+        for f in opened_files:
+            f.close()
+
+
+def publish_all(video_path, caption_text, image_paths=None, custom_hashtags=""):
+    """Main entry point called by main.py after rendering the meme."""
+    results = {}
+    if image_paths is None:
+        image_paths = []
+
+    # 1. Generate hashtags and append to the base caption
+    hashtags = generate_dynamic_hashtags(caption_text, custom_hashtags=custom_hashtags)
+    full_caption = f"{caption_text}\n\n{hashtags}".strip()
+    yt_title = _build_youtube_title(caption_text)
+    yt_description = generate_youtube_description(caption_text, hashtags=hashtags)
+    print(f"Final Caption generated:\n{full_caption}")
+    print(f"YouTube Title ({len(yt_title)} chars): {yt_title}")
+    print(f"YouTube Description ({len(yt_description)} chars)")
+
+    # 2. Hand it off to the Make.com webhook
+    success = send_to_make_webhook(
+        video_path,
+        full_caption,
+        image_paths,
+        title=yt_title,
+        description=yt_description,
+    )
+    if success:
+        results["webhook_status"] = "success"
+
+    return results
 </code></pre>
     </section>
 
@@ -250,12 +1465,214 @@ def publish_to_make(payload: dict):
         </div>
         <button class="copy-btn" onclick="copyCode(this, 'code-cleaner')">Copy Code</button>
       </div>
-      <pre><code id="code-cleaner"># Paste your production cleaner.py code here
-def clean_old_media():
-    print("Running Cloudinary cleanup...")
+      <pre><code id="code-cleaner">
+import os
+import time
+import shutil
+import hashlib
+import argparse
+import requests
+
+CLOUDINARY_CLOUD_NAME = os.environ.get("CLOUDINARY_CLOUD_NAME", "").strip()
+CLOUDINARY_API_KEY = os.environ.get("CLOUDINARY_API_KEY", "").strip()
+CLOUDINARY_API_SECRET = os.environ.get("CLOUDINARY_API_SECRET", "").strip()
+
+# ==============================================================================
+# CHANGE THIS ONE FOLDER NAME PER REPO (e.g. "gaming_memes")
+# Expects subfolders: <BASE_FOLDER>/videos and <BASE_FOLDER>/images
+# ==============================================================================
+DEFAULT_BASE_FOLDER = os.environ.get("CLOUDINARY_BASE_FOLDER", "gaming_memes").strip().strip("/")
+DEFAULT_VIDEO_LIMIT = int(os.environ.get("CLEAN_VIDEO_LIMIT", "10"))
+IMAGES_PER_VIDEO = int(os.environ.get("IMAGES_PER_VIDEO", "3"))
+
+
+def _has_credentials():
+    if not (CLOUDINARY_CLOUD_NAME and CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET):
+        print("Error: Missing CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, or CLOUDINARY_API_SECRET.")
+        return False
+    return True
+
+
+def _build_folder_prefix(base_folder, subfolder):
+    clean_base = (base_folder or "").strip().strip("/")
+    clean_sub = (subfolder or "").strip().strip("/")
+    if clean_base and clean_sub:
+        return f"{clean_base}/{clean_sub}/"
+    if clean_base:
+        return f"{clean_base}/"
+    if clean_sub:
+        return f"{clean_sub}/"
+    return None
+
+
+def list_recent_cloudinary_assets(resource_type, limit, folder_prefix=None):
+    """Fetches the most recent uploaded assets ('video' or 'image') up to `limit`."""
+    if not _has_credentials() or limit <= 0:
+        return []
+
+    fetch_count = max(1, min(int(limit), 500))
+    url = f"https://api.cloudinary.com/v1_1/{CLOUDINARY_CLOUD_NAME}/resources/{resource_type}"
+    params = {
+        "type": "upload",
+        "max_results": min(max(fetch_count * 3, fetch_count), 500) if folder_prefix else fetch_count,
+        "direction": -1,
+    }
+    if folder_prefix:
+        params["prefix"] = folder_prefix
+
+    try:
+        resp = requests.get(
+            url,
+            params=params,
+            auth=(CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET),
+            timeout=60,
+        )
+        resp.raise_for_status()
+        resources = resp.json().get("resources", [])
+
+        # Extra safety filter in case prefix matching returns sibling names
+        if folder_prefix:
+            resources = [
+                r for r in resources
+                if (r.get("public_id") or "").startswith(folder_prefix)
+                or (r.get("asset_folder") or "").startswith(folder_prefix.rstrip("/"))
+            ]
+
+        resources.sort(key=lambda item: item.get("created_at", ""), reverse=True)
+        return resources[:fetch_count]
+    except Exception as e:
+        print(f"Failed to list Cloudinary {resource_type}s (prefix='{folder_prefix}'): {e}")
+        return []
+
+
+def delete_cloudinary_asset(public_id, resource_type):
+    """Deletes a single asset ('video' or 'image') from Cloudinary by public_id."""
+    if not public_id or not _has_credentials():
+        return False
+
+    timestamp = int(time.time())
+    params_to_sign = f"public_id={public_id}&timestamp={timestamp}{CLOUDINARY_API_SECRET}"
+    signature = hashlib.sha1(params_to_sign.encode("utf-8")).hexdigest()
+
+    destroy_url = f"https://api.cloudinary.com/v1_1/{CLOUDINARY_CLOUD_NAME}/{resource_type}/destroy"
+    payload = {
+        "api_key": CLOUDINARY_API_KEY,
+        "timestamp": timestamp,
+        "signature": signature,
+        "public_id": public_id,
+    }
+
+    try:
+        resp = requests.post(destroy_url, data=payload, timeout=60)
+        resp.raise_for_status()
+        result = resp.json().get("result")
+        print(f"Deleted {resource_type} '{public_id}' -> {result}")
+        return result in ("ok", "not found")
+    except Exception as e:
+        print(f"Failed to delete {resource_type} '{public_id}': {e}")
+        return False
+
+
+def clean_local_artifacts(folders=None):
+    """Safely removes temporary local files inside specified folders if present."""
+    for folder in folders or []:
+        if not folder or not os.path.isdir(folder):
+            continue
+        for entry in os.listdir(folder):
+            full_path = os.path.join(folder, entry)
+            try:
+                if os.path.isfile(full_path) or os.path.islink(full_path):
+                    os.unlink(full_path)
+                elif os.path.isdir(full_path):
+                    shutil.rmtree(full_path)
+            except Exception as e:
+                print(f"Could not remove '{full_path}': {e}")
+        print(f"Cleaned local folder: {folder}")
+
+
+def run_cleaner(
+    base_folder=DEFAULT_BASE_FOLDER,
+    video_limit=DEFAULT_VIDEO_LIMIT,
+    image_limit=None,
+    images_per_video=IMAGES_PER_VIDEO,
+    clean_local=False,
+):
+    """Deletes the last `video_limit` videos and corresponding images (default: 3x videos)."""
+    if image_limit is None:
+        image_limit = video_limit * images_per_video
+
+    video_prefix = _build_folder_prefix(base_folder, "videos")
+    image_prefix = _build_folder_prefix(base_folder, "images")
+
+    print(f"Target base folder: '{base_folder}'")
+    print(f"Videos target: up to {video_limit} from '{video_prefix}'")
+    print(f"Images target: up to {image_limit} from '{image_prefix}'")
+
+    # 1. Delete recent videos
+    videos = list_recent_cloudinary_assets("video", limit=video_limit, folder_prefix=video_prefix)
+    deleted_videos = 0
+    for vid in videos:
+        if delete_cloudinary_asset(vid.get("public_id"), "video"):
+            deleted_videos += 1
+
+    # 2. Delete recent images (3 per video by default -> 30 images for 10 videos)
+    images = list_recent_cloudinary_assets("image", limit=image_limit, folder_prefix=image_prefix)
+    deleted_images = 0
+    for img in images:
+        if delete_cloudinary_asset(img.get("public_id"), "image"):
+            deleted_images += 1
+
+    print(
+        f"Cleanup summary -> Videos: {deleted_videos}/{len(videos)} deleted | "
+        f"Images: {deleted_images}/{len(images)} deleted."
+    )
+
+    if clean_local:
+        clean_local_artifacts(["output", "downloads", "temp", "tmp"])
+
 
 if __name__ == "__main__":
-    clean_old_media()
+    parser = argparse.ArgumentParser(
+        description="Delete recent videos and matching images from a base Cloudinary folder."
+    )
+    parser.add_argument(
+        "--folder",
+        type=str,
+        default=DEFAULT_BASE_FOLDER,
+        help="Base Cloudinary folder name (default: gaming_memes).",
+    )
+    parser.add_argument(
+        "--videos",
+        type=int,
+        default=DEFAULT_VIDEO_LIMIT,
+        help="Number of most recent videos to delete (default: 10).",
+    )
+    parser.add_argument(
+        "--images",
+        type=int,
+        default=None,
+        help="Exact number of recent images to delete (defaults to videos * images-per-video).",
+    )
+    parser.add_argument(
+        "--images-per-video",
+        type=int,
+        default=IMAGES_PER_VIDEO,
+        help="Multiplier for images per video when --images is not set (default: 3).",
+    )
+    parser.add_argument(
+        "--clean-local",
+        action="store_true",
+        help="Also clear temporary local folders during the workflow run.",
+    )
+    args = parser.parse_args()
+
+    run_cleaner(
+        base_folder=args.folder,
+        video_limit=args.videos,
+        image_limit=args.images,
+        images_per_video=args.images_per_video,
+        clean_local=args.clean_local,
+    )
 </code></pre>
     </section>
 
@@ -268,12 +1685,12 @@ if __name__ == "__main__":
         </div>
         <button class="copy-btn" onclick="copyCode(this, 'code-reqs')">Copy Code</button>
       </div>
-      <pre><code id="code-reqs">yt-dlp
+      <pre><code id="code-reqs">
 google-genai
 gspread
-google-auth
-cloudinary
+oauth2client
 requests
+yt-dlp
 </code></pre>
     </section>
 
