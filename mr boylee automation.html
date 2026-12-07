@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mr. Boylee Social Media Automation — Code Vault</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #121826;
+      --panel-2: #0d121d;
+      --border: #243049;
+      --text: #eef2ff;
+      --muted: #9aa7c7;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --code-bg: #070a10;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 28px 18px 64px;
+    }
+
+    header {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(34, 197, 94, 0.08));
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 22px;
+    }
+
+    header h1 {
+      margin: 0 0 6px;
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .filter-btn {
+      background: var(--panel);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filter-btn:hover,
+    .filter-btn.active {
+      background: var(--accent);
+      color: #06101a;
+      border-color: var(--accent);
+    }
+
+    .code-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 18px;
+      overflow: hidden;
+    }
+
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .file-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .file-name {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .file-desc {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .copy-btn {
+      background: #1b263b;
+      color: var(--text);
+      border: 1px solid #334669;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      background: #253552;
+      border-color: var(--accent);
+    }
+
+    .copy-btn.copied {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: var(--accent-2);
+      color: #86efac;
+    }
+
+    pre {
+      margin: 0;
+      padding: 16px;
+      background: var(--code-bg);
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.84rem;
+      line-height: 1.55;
+      color: #e2e8f0;
+    }
+
+    code {
+      font-family: inherit;
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Mr. Boylee Social Media Automation — Code Vault</h1>
+      <p>Copy each file directly into your private GitHub repository. Remember to place <strong>template.png</strong> and <strong>play-bold.ttf</strong> inside <strong>Templates/</strong>.</p>
+    </header>
+
+    <div class="filters" role="tablist" aria-label="Filter code files">
+      <button class="filter-btn active" data-filter="all">All Files</button>
+      <button class="filter-btn" data-filter="python">Python &amp; Dependencies</button>
+      <button class="filter-btn" data-filter="workflows">GitHub Workflows</button>
+    </div>
+
+    <!-- 1. main.py -->
+    <section class="code-card" data-category="python">
+      <div class="code-header">
+        <div class="file-meta">
+          <span class="file-name">main.py</span>
+          <span class="file-desc">4:3 meme video renderer (FFmpeg), Gemini AI captioner, Cloudinary uploader &amp; Google Sheets logger</span>
+        </div>
+        <button class="copy-btn" onclick="copyCode(this, 'code-main')">Copy Code</button>
+      </div>
+      <pre><code id="code-main"># Paste your production main.py code here
+import os
+
+def main():
+    print("Mr. Boylee Social Media Automation — main.py ready")
+
+if __name__ == "__main__":
+    main()
+</code></pre>
+    </section>
+
+    <!-- 2. scraper.py -->
+    <section class="code-card" data-category="python">
+      <div class="code-header">
+        <div class="file-meta">
+          <span class="file-name">scraper.py</span>
+          <span class="file-desc">Internet clip finder — update niche keywords/queries here to target your audience</span>
+        </div>
+        <button class="copy-btn" onclick="copyCode(this, 'code-scraper')">Copy Code</button>
+      </div>
+      <pre><code id="code-scraper"># Paste your production scraper.py code here
+# Edit your niche search queries / keywords below:
+NICHE_QUERIES = [
+    "your niche query 1",
+    "your niche query 2",
+]
+
+def run_scraper():
+    print("Scraping clips for:", NICHE_QUERIES)
+
+if __name__ == "__main__":
+    run_scraper()
+</code></pre>
+    </section>
+
+    <!-- 3. social_publisher.py -->
+    <section class="code-card" data-category="python">
+      <div class="code-header">
+        <div class="file-meta">
+          <span class="file-name">social_publisher.py</span>
+          <span class="file-desc">Sends Cloudinary media URL + Gemini caption to MAKE_WEBHOOK_URL</span>
+        </div>
+        <button class="copy-btn" onclick="copyCode(this, 'code-publisher')">Copy Code</button>
+      </div>
+      <pre><code id="code-publisher"># Paste your production social_publisher.py code here
+import os
+import requests
+
+def publish_to_make(payload: dict):
+    webhook_url = os.environ.get("MAKE_WEBHOOK_URL")
+    if not webhook_url:
+        raise ValueError("Missing MAKE_WEBHOOK_URL secret")
+    resp = requests.post(webhook_url, json=payload, timeout=30)
+    resp.raise_for_status()
+    return resp.status_code
+</code></pre>
+    </section>
+
+    <!-- 4. cleaner.py -->
+    <section class="code-card" data-category="python">
+      <div class="code-header">
+        <div class="file-meta">
+          <span class="file-name">cleaner.py</span>
+          <span class="file-desc">Cleans up old Cloudinary media to keep usage inside the free tier</span>
+        </div>
+        <button class="copy-btn" onclick="copyCode(this, 'code-cleaner')">Copy Code</button>
+      </div>
+      <pre><code id="code-cleaner"># Paste your production cleaner.py code here
+def clean_old_media():
+    print("Running Cloudinary cleanup...")
+
+if __name__ == "__main__":
+    clean_old_media()
+</code></pre>
+    </section>
+
+    <!-- 5. requirements.txt -->
+    <section class="code-card" data-category="python">
+      <div class="code-header">
+        <div class="file-meta">
+          <span class="file-name">requirements.txt</span>
+          <span class="file-desc">Python packages installed automatically by GitHub Actions</span>
+        </div>
+        <button class="copy-btn" onclick="copyCode(this, 'code-reqs')">Copy Code</button>
+      </div>
+      <pre><code id="code-reqs">yt-dlp
+google-genai
+gspread
+google-auth
+cloudinary
+requests
+</code></pre>
+    </section>
+
+    <!-- 6. .github/workflows/meme_automation.yml -->
+    <section class="code-card" data-category="workflows">
+      <div class="code-header">
+        <div class="file-meta">
+          <span class="file-name">.github/workflows/meme_automation.yml</span>
+          <span class="file-desc">Scheduled &amp; manual runner for main.py + social_publisher.py</span>
+        </div>
+        <button class="copy-btn" onclick="copyCode(this, 'code-wf-meme')">Copy Code</button>
+      </div>
+      <pre><code id="code-wf-meme">name: Meme Automation &amp; Publishing
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+jobs:
+  run-automation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install FFmpeg &amp; dependencies
+        run: |
+          sudo apt-get update &amp;&amp; sudo apt-get install -y ffmpeg
+          pip install -r requirements.txt
+      - name: Run meme engine &amp; publisher
+        env:
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GOOGLE_SHEET_CREDENTIAL: ${{ secrets.GOOGLE_SHEET_CREDENTIAL }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          MAKE_WEBHOOK_URL: ${{ secrets.MAKE_WEBHOOK_URL }}
+          YT_COOKIES: ${{ secrets.YT_COOKIES }}
+        run: |
+          python main.py
+          python social_publisher.py
+</code></pre>
+    </section>
+
+    <!-- 7. .github/workflows/scraper.yml -->
+    <section class="code-card" data-category="workflows">
+      <div class="code-header">
+        <div class="file-meta">
+          <span class="file-name">.github/workflows/scraper.yml</span>
+          <span class="file-desc">Scheduled runner for scraper.py</span>
+        </div>
+        <button class="copy-btn" onclick="copyCode(this, 'code-wf-scraper')">Copy Code</button>
+      </div>
+      <pre><code id="code-wf-scraper">name: Niche Clip Scraper
+
+on:
+  schedule:
+    - cron: "0 */4 * * *"
+  workflow_dispatch:
+
+jobs:
+  scrape-clips:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run scraper
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+          GOOGLE_SHEET_CREDENTIAL: ${{ secrets.GOOGLE_SHEET_CREDENTIAL }}
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          YT_COOKIES: ${{ secrets.YT_COOKIES }}
+        run: python scraper.py
+</code></pre>
+    </section>
+
+    <!-- 8. .github/workflows/cleaner.yml -->
+    <section class="code-card" data-category="workflows">
+      <div class="code-header">
+        <div class="file-meta">
+          <span class="file-name">.github/workflows/cleaner.yml</span>
+          <span class="file-desc">Scheduled runner for cleaner.py</span>
+        </div>
+        <button class="copy-btn" onclick="copyCode(this, 'code-wf-cleaner')">Copy Code</button>
+      </div>
+      <pre><code id="code-wf-cleaner">name: Cloudinary Storage Cleaner
+
+on:
+  schedule:
+    - cron: "0 3 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  clean-storage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run cleaner
+        env:
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+        run: python cleaner.py
+</code></pre>
+    </section>
+  </div>
+
+  <script>
+    async function copyCode(button, elementId) {
+      const codeEl = document.getElementById(elementId);
+      if (!codeEl) return;
+      const text = codeEl.textContent;
+
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const textarea = document.createElement("textarea");
+        textarea.value = text;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textarea);
+      }
+
+      const original = button.textContent;
+      button.textContent = "Copied!";
+      button.classList.add("copied");
+      setTimeout(() => {
+        button.textContent = original;
+        button.classList.remove("copied");
+      }, 1800);
+    }
+
+    const filterButtons = document.querySelectorAll(".filter-btn");
+    const cards = document.querySelectorAll(".code-card");
+
+    filterButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        filterButtons.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+
+        const filter = btn.dataset.filter;
+        cards.forEach((card) => {
+          const match = filter === "all" || card.dataset.category === filter;
+          card.classList.toggle("hidden", !match);
+        });
+      });
+    });
+  </script>
+</body>
+</html>
