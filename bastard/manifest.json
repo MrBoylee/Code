@@ -1,0 +1,10 @@
+{
+  "name": "BASTARD Pulse",
+  "short_name": "BASTARD",
+  "description": "Live BASTARD user count, total blogs generated, and live publish log.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#090d16"
+}
