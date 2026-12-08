@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mr. Boylee Template Vault — 4:3 Meme Frames &amp; Fonts</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #121826;
+      --panel-2: #0d121d;
+      --border: #243049;
+      --text: #eef2ff;
+      --muted: #9aa7c7;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --gold: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 28px 18px 64px;
+    }
+
+    header {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(245, 158, 11, 0.08));
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 22px;
+    }
+
+    header h1 {
+      margin: 0 0 6px;
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .rule-banner {
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      font-size: 0.88rem;
+      color: #dbeafe;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+
+    .filter-btn {
+      background: var(--panel);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .filter-btn:hover,
+    .filter-btn.active {
+      background: var(--accent);
+      color: #06101a;
+      border-color: var(--accent);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .preview-wrap {
+      position: relative;
+      aspect-ratio: 4 / 3;
+      background: #070a10;
+      border-bottom: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .preview-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .badge-free {
+      background: rgba(34, 197, 94, 0.2);
+      border: 1px solid var(--accent-2);
+      color: #86efac;
+    }
+
+    .badge-pro {
+      background: rgba(245, 158, 11, 0.22);
+      border: 1px solid var(--gold);
+      color: #fde68a;
+    }
+
+    .card-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.02rem;
+      font-weight: 700;
+    }
+
+    .card-desc {
+      margin: 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+      flex: 1;
+    }
+
+    .btn {
+      display: inline-block;
+      text-align: center;
+      text-decoration: none;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      transition: all 0.15s ease;
+    }
+
+    .btn-free {
+      background: var(--accent);
+      color: #06101a;
+    }
+
+    .btn-free:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-pro {
+      background: linear-gradient(135deg, #f59e0b, #eab308);
+      color: #140d02;
+    }
+
+    .btn-pro:hover {
+      filter: brightness(1.08);
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Mr. Boylee Template Vault — 4:3 Meme Frames &amp; Fonts</h1>
+      <p>Download your free starter assets or unlock high-converting Pro template packs for your automation pipeline.</p>
+    </header>
+
+    <div class="rule-banner">
+      <strong>GitHub Setup Reminder:</strong> Place your chosen frame and font inside your repository's <code>Templates/</code> folder (capital <strong>T</strong>) and make sure they are named <code>template.png</code> and <code>play-bold.ttf</code>.
+    </div>
+
+    <div class="filters" role="tablist" aria-label="Filter templates">
+      <button class="filter-btn active" data-filter="all">All Assets (6)</button>
+      <button class="filter-btn" data-filter="free">Free Starter Assets (2)</button>
+      <button class="filter-btn" data-filter="pro">Pro Template Packs (4)</button>
+    </div>
+
+    <div class="grid">
+      <!-- 1. FREE STARTER FRAME -->
+      <article class="card" data-category="free">
+        <div class="preview-wrap">
+          <img src="https://placehold.co/800x600/111827/38bdf8?text=Starter+Classic+Frame+(template.png)" alt="Starter Classic 4:3 Meme Frame" />
+          <span class="badge badge-free">Free Starter</span>
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">01. Starter Classic 4:3 Frame (template.png)</h2>
+          <p class="card-desc">Clean, high-contrast starter 4:3 meme border ready for instant plug-and-play rendering with main.py.</p>
+          <a class="btn btn-free" href="#INSERT_CLOUDINARY_FREE_TEMPLATE_PNG_URL" target="_blank" rel="noopener">Download template.png</a>
+        </div>
+      </article>
+
+      <!-- 2. FREE REQUIRED FONT -->
+      <article class="card" data-category="free">
+        <div class="preview-wrap">
+          <img src="https://placehold.co/800x600/0f172a/22c55e?text=Official+Meme+Font+(play-bold.ttf)" alt="Official Meme Font play-bold.ttf" />
+          <span class="badge badge-free">Free Required</span>
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">02. Official Caption Font (play-bold.ttf)</h2>
+          <p class="card-desc">Bold, crisp display font required inside your Templates/ folder so FFmpeg renders sharp top/bottom hooks.</p>
+          <a class="btn btn-free" href="#INSERT_CLOUDINARY_PLAY_BOLD_TTF_URL" target="_blank" rel="noopener">Download play-bold.ttf</a>
+        </div>
+      </article>
+
+      <!-- 3. PRO ALL-BLACK DARK MODE PACK -->
+      <article class="card" data-category="pro">
+        <div class="preview-wrap">
+          <img src="https://placehold.co/800x600/050505/f59e0b?text=All-Black+Dark+Mode+Pack" alt="All-Black Dark Mode 4:3 Pack" />
+          <span class="badge badge-pro">Pro Pack</span>
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">03. All-Black Dark Mode 4:3 Pack (10 Frames)</h2>
+          <p class="card-desc">Sleek obsidian and dark-slate meme frames engineered for late-night scrolling, tech, and viral clips.</p>
+          <a class="btn btn-pro" href="#INSERT_SELAR_DARK_PACK_URL" target="_blank" rel="noopener">Get All-Black Pack on Selar</a>
+        </div>
+      </article>
+
+      <!-- 4. PRO GAMING & NEON HUD PACK -->
+      <article class="card" data-category="pro">
+        <div class="preview-wrap">
+          <img src="https://placehold.co/800x600/090d16/38bdf8?text=Gaming+%26+Neon+HUD+Pack" alt="Gaming and Neon HUD 4:3 Pack" />
+          <span class="badge badge-pro">Pro Pack</span>
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">04. Gaming &amp; Neon HUD 4:3 Pack (10 Frames)</h2>
+          <p class="card-desc">High-energy tactical and neon border overlays built specifically for gaming highlights and funny moments.</p>
+          <a class="btn btn-pro" href="#INSERT_SELAR_GAMING_PACK_URL" target="_blank" rel="noopener">Get Gaming Pack on Selar</a>
+        </div>
+      </article>
+
+      <!-- 5. PRO LUXURY & MOTIVATION GOLD PACK -->
+      <article class="card" data-category="pro">
+        <div class="preview-wrap">
+          <img src="https://placehold.co/800x600/14110b/fbbf24?text=Luxury+%26+Motivation+Pack" alt="Luxury and Motivation 4:3 Pack" />
+          <span class="badge badge-pro">Pro Pack</span>
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">05. Luxury &amp; Motivation Gold Pack (10 Frames)</h2>
+          <p class="card-desc">Editorial black-and-gold layouts tailored for business, mindset, finance, and podcast clip pages.</p>
+          <a class="btn btn-pro" href="#INSERT_SELAR_LUXURY_PACK_URL" target="_blank" rel="noopener">Get Luxury Pack on Selar</a>
+        </div>
+      </article>
+
+      <!-- 6. PRO COMPLETE MEGA BUNDLE -->
+      <article class="card" data-category="pro">
+        <div class="preview-wrap">
+          <img src="https://placehold.co/800x600/111827/a855f7?text=Complete+40%2B+Master+Bundle" alt="Complete 40+ Master Template Bundle" />
+          <span class="badge badge-pro">All-Access Bundle</span>
+        </div>
+        <div class="card-body">
+          <h2 class="card-title">06. Complete 40+ Master Template &amp; Font Bundle</h2>
+          <p class="card-desc">Every Pro frame pack + bonus viral fonts in one instant ZIP download so you can launch multiple niche pages fast.</p>
+          <a class="btn btn-pro" href="#INSERT_SELAR_MASTER_BUNDLE_URL" target="_blank" rel="noopener">Unlock Master Bundle on Selar</a>
+        </div>
+      </article>
+    </div>
+  </div>
+
+  <script>
+    const filterButtons = document.querySelectorAll(".filter-btn");
+    const cards = document.querySelectorAll(".card");
+
+    filterButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        filterButtons.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+
+        const filter = btn.dataset.filter;
+        cards.forEach((card) => {
+          const match = filter === "all" || card.dataset.category === filter;
+          card.classList.toggle("hidden", !match);
+        });
+      });
+    });
+  </script>
+</body>
+</html>
