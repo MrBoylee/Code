@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#090d16" />
+  <title>BASTARD — Copyable Script Code</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-2: #182235;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #132038 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+      padding: 20px 16px 48px;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.1rem;
+      letter-spacing: 0.04em;
+    }
+
+    .topnav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .nav-link, button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .nav-link:hover, button:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .nav-link.active {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #0284c7, #16a34a);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .header-card {
+      background: linear-gradient(145deg, rgba(24, 34, 53, 0.92), rgba(17, 24, 39, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
+    .header-card h1 {
+      font-size: clamp(1.35rem, 3.5vw, 1.85rem);
+      font-weight: 850;
+      margin-bottom: 6px;
+    }
+
+    .header-card p {
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    .code-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .code-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .file-label {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.84rem;
+      color: var(--accent);
+    }
+
+    .copy-status {
+      font-size: 0.82rem;
+      color: var(--accent-2);
+      min-height: 1.2em;
+      font-weight: 600;
+    }
+
+    pre {
+      padding: 18px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.84rem;
+      line-height: 1.55;
+      color: #e5e7eb;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">BASTARD SCRIPT VAULT</div>
+      <nav class="topnav" aria-label="Primary Navigation">
+        <a class="nav-link" href="./index.html">Home &amp; Live Feed</a>
+        <a class="nav-link active" href="./code.html">Copy Code</a>
+      </nav>
+    </header>
+
+    <section class="header-card">
+      <h1>BASTARD Google Apps Script</h1>
+      <p>
+        Copy the script below into your Apps Script project, configure your spreadsheet and Blogger settings, and run it.
+      </p>
+    </section>
+
+    <section class="code-box" aria-label="Source Code">
+      <div class="code-toolbar">
+        <span class="file-label">Code.gs</span>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span class="copy-status" id="copyStatus" aria-live="polite"></span>
+          <button id="copyBtn" type="button" class="primary">Copy Code</button>
+        </div>
+      </div>
+      <pre><code id="scriptCode">// Paste your distributable BASTARD Google Apps Script code here</code></pre>
+    </section>
+  </div>
+
+  <script>
+    const copyBtn = document.getElementById("copyBtn");
+    const copyStatus = document.getElementById("copyStatus");
+    const scriptCode = document.getElementById("scriptCode");
+
+    copyBtn.addEventListener("click", async () => {
+      const text = scriptCode.textContent || "";
+      try {
+        await navigator.clipboard.writeText(text);
+        copyStatus.textContent = "Copied to clipboard!";
+      } catch (_) {
+        const range = document.createRange();
+        range.selectNodeContents(scriptCode);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.execCommand("copy");
+        selection.removeAllRanges();
+        copyStatus.textContent = "Copied!";
+      }
+      setTimeout(() => {
+        copyStatus.textContent = "";
+      }, 2500);
+    });
+  </script>
+</body>
+</html>
