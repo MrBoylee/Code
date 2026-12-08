@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#090d16" />
+  <title>BASTARD — Live Blog Automation Pulse & Feed</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-2: #182235;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --danger: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #132038 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+      padding: 20px 16px 48px;
+    }
+
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .live-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent-2);
+      box-shadow: 0 0 12px var(--accent-2);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.88); }
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button, .btn-link {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    button:hover, .btn-link:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #0284c7, #16a34a);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    button.active-auto {
+      border-color: var(--accent-2);
+      color: #86efac;
+    }
+
+    .hero {
+      background: linear-gradient(145deg, rgba(24, 34, 53, 0.9), rgba(17, 24, 39, 0.95));
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+
+    .hero h1 {
+      font-size: clamp(1.5rem, 4vw, 2.2rem);
+      font-weight: 850;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+
+    .hero p {
+      color: var(--muted);
+      max-width: 68ch;
+      font-size: 0.96rem;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+    }
+
+    .stat-label {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-size: clamp(1.9rem, 5vw, 2.6rem);
+      font-weight: 850;
+      color: var(--accent);
+      line-height: 1.1;
+    }
+
+    .stat-card.blogs .stat-value {
+      color: var(--accent-2);
+    }
+
+    .stat-sub {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .feed-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .feed-header h2 {
+      font-size: 1.15rem;
+      font-weight: 750;
+    }
+
+    .status-note {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .status-note.err {
+      color: var(--danger);
+    }
+
+    .feed-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .feed-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 15px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .feed-title {
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--text);
+    }
+
+    .feed-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .feed-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .feed-links a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+
+    .feed-links a:hover {
+      text-decoration: underline;
+    }
+
+    .empty-state {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      padding: 28px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div class="brand">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span class="brand-title">BASTARD PULSE</span>
+      </div>
+      <div class="actions">
+        <button id="refreshBtn" type="button">Refresh Now</button>
+        <button id="autoBtn" type="button" class="active-auto">Auto-Refresh: ON (30s)</button>
+        <button id="installBtn" type="button" class="primary" hidden>Install App</button>
+      </div>
+    </div>
+
+    <section class="hero">
+      <h1>Autonomous Blog Engine — Live Activity</h1>
+      <p>
+        Real-time usage and live published posts generated through BASTARD. Explore active blogs
+        publishing in the wild, check out fresh articles, and spot potential creator collaborations.
+      </p>
+    </section>
+
+    <section class="stats-grid" aria-label="Aggregate Stats">
+      <div class="stat-card">
+        <div class="stat-label">Total BASTARD Users</div>
+        <div class="stat-value" id="totalUsers">—</div>
+        <div class="stat-sub">Unique active setups tracked</div>
+      </div>
+      <div class="stat-card blogs">
+        <div class="stat-label">Total Blogs Generated</div>
+        <div class="stat-value" id="totalBlogs">—</div>
+        <div class="stat-sub">Published posts across active users</div>
+      </div>
+    </section>
+
+    <div class="feed-header">
+      <h2>Live Publish Log</h2>
+      <div class="status-note" id="statusNote">Connecting to live feed...</div>
+    </div>
+
+    <section class="feed-list" id="feedList" aria-live="polite">
+      <div class="empty-state">Loading live published posts...</div>
+    </section>
+  </div>
+
+  <script>
+    const ENDPOINT_URL = "https://script.google.com/macros/s/AKfycbxS7HNU93C8kxH9UI4P0OEaOvkB35OMSxgbTrfv8r93FxGOuGAtlkH5NbeCL6QPlR4J/exec";
+    const REFRESH_MS = 30000;
+
+    const totalUsersEl = document.getElementById("totalUsers");
+    const totalBlogsEl = document.getElementById("totalBlogs");
+    const feedListEl = document.getElementById("feedList");
+    const statusNoteEl = document.getElementById("statusNote");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const autoBtn = document.getElementById("autoBtn");
+    const installBtn = document.getElementById("installBtn");
+
+    let autoRefresh = true;
+    let timerId = null;
+    let deferredPrompt = null;
+
+    function formatNumber(n) {
+      return Number(n || 0).toLocaleString();
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function safeUrl(url) {
+      try {
+        const parsed = new URL(String(url || "").trim());
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+          return parsed.href;
+        }
+      } catch (_) {}
+      return "";
+    }
+
+    function formatTimeAgo(isoStr) {
+      if (!isoStr) return "Just now";
+      const then = new Date(isoStr).getTime();
+      if (Number.isNaN(then)) return isoStr;
+      const diffSec = Math.max(0, Math.floor((Date.now() - then) / 1000));
+      if (diffSec < 60) return `${diffSec}s ago`;
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `${diffMin}m ago`;
+      const diffHr = Math.floor(diffMin / 60);
+      if (diffHr < 24) return `${diffHr}h ago`;
+      const diffDay = Math.floor(diffHr / 24);
+      return `${diffDay}d ago`;
+    }
+
+    function renderFeed(items) {
+      if (!Array.isArray(items) || items.length === 0) {
+        feedListEl.innerHTML = `<div class="empty-state">No published posts logged yet. New articles will appear here as BASTARD runs.</div>`;
+        return;
+      }
+
+      feedListEl.innerHTML = items.map((item) => {
+        const title = escapeHtml(item.post_title || "Untitled Post");
+        const postLink = safeUrl(item.post_url);
+        const blogLink = safeUrl(item.blog_url);
+        const creatorTag = escapeHtml(item.creator_id || "creator");
+        const timeLabel = escapeHtml(formatTimeAgo(item.ts));
+
+        const postAnchor = postLink
+          ? `<a href="${escapeHtml(postLink)}" target="_blank" rel="noopener noreferrer">Read Post &rarr;</a>`
+          : "";
+        const blogAnchor = blogLink
+          ? `<a href="${escapeHtml(blogLink)}" target="_blank" rel="noopener noreferrer">Visit Blog</a>`
+          : "";
+
+        return `
+          <article class="feed-item">
+            <div class="feed-title">${title}</div>
+            <div class="feed-meta">
+              <span>Creator ID: <strong>${creatorTag}</strong> &bull; ${timeLabel}</span>
+              <div class="feed-links">
+                ${postAnchor}
+                ${blogAnchor}
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    async function loadPulse() {
+      statusNoteEl.classList.remove("err");
+      statusNoteEl.textContent = "Syncing live stats...";
+
+      try {
+        const res = await fetch(`${ENDPOINT_URL}?action=stats&_t=${Date.now()}`, {
+          method: "GET",
+          cache: "no-store"
+        });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        const data = await res.json();
+        totalUsersEl.textContent = formatNumber(data.total_users);
+        totalBlogsEl.textContent = formatNumber(data.total_blogs_written);
+        renderFeed(data.feed || []);
+
+        const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        statusNoteEl.textContent = `Updated at ${nowTime}`;
+      } catch (err) {
+        statusNoteEl.classList.add("err");
+        statusNoteEl.textContent = `Could not load live stats (${err.message}).`;
+      }
+    }
+
+    function startTimer() {
+      stopTimer();
+      if (autoRefresh) {
+        timerId = setInterval(loadPulse, REFRESH_MS);
+      }
+    }
+
+    function stopTimer() {
+      if (timerId) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+    }
+
+    refreshBtn.addEventListener("click", loadPulse);
+
+    autoBtn.addEventListener("click", () => {
+      autoRefresh = !autoRefresh;
+      autoBtn.textContent = autoRefresh ? "Auto-Refresh: ON (30s)" : "Auto-Refresh: OFF";
+      autoBtn.classList.toggle("active-auto", autoRefresh);
+      startTimer();
+    });
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.hidden = false;
+    });
+
+    installBtn.addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.hidden = true;
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    loadPulse();
+    startTimer();
+  </script>
+</body>
+</html>
