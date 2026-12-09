@@ -636,6 +636,30 @@ function getCreatorInjection(currentTopic) {
   }
 } </code></pre>
     </section>
+      
+      <section class="code-box" aria-label="Apps Script Config" style="margin-top: 24px;">
+      <div class="code-toolbar">
+        <span class="file-label">appsscript.json</span>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span class="copy-status" id="jsonCopyStatus" aria-live="polite"></span>
+          <button id="jsonCopyBtn" type="button" class="primary">Copy JSON</button>
+        </div>
+      </div>
+      <pre><code id="jsonCode">
+      {
+  "timeZone": "Africa/Lagos",
+  "dependencies": {
+  },
+  "exceptionLogging": "STACKDRIVER",
+  "runtimeVersion": "V8",
+  "oauthScopes": [
+    "https://www.googleapis.com/auth/script.external_request",
+    "https://www.googleapis.com/auth/blogger",
+  "https://www.googleapis.com/auth/spreadsheets"
+  ]
+}
+      </code></pre>
+    </section>
   </div>
 
   <script>
@@ -660,6 +684,29 @@ function getCreatorInjection(currentTopic) {
       }
       setTimeout(() => {
         copyStatus.textContent = "";
+      }, 2500);
+    });
+    const jsonCopyBtn = document.getElementById("jsonCopyBtn");
+    const jsonCopyStatus = document.getElementById("jsonCopyStatus");
+    const jsonCode = document.getElementById("jsonCode");
+
+    jsonCopyBtn.addEventListener("click", async () => {
+      const text = jsonCode.textContent || "";
+      try {
+        await navigator.clipboard.writeText(text);
+        jsonCopyStatus.textContent = "Copied JSON!";
+      } catch (_) {
+        const range = document.createRange();
+        range.selectNodeContents(jsonCode);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.execCommand("copy");
+        selection.removeAllRanges();
+        jsonCopyStatus.textContent = "Copied!";
+      }
+      setTimeout(() => {
+        jsonCopyStatus.textContent = "";
       }, 2500);
     });
   </script>
