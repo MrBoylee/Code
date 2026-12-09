@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mr. Boylee Social Media Automation</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #0d1117;
+      color: #e6edf3;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(13, 17, 23, 0.92);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid #21262d;
+      padding: 14px 20px;
+    }
+
+    .nav-wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      font-weight: 700;
+      font-size: 1rem;
+      color: #ffffff;
+      text-decoration: none;
+      letter-spacing: 0.2px;
+    }
+
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    nav a {
+      color: #c9d1d9;
+      text-decoration: none;
+      font-size: 0.92rem;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid #30363d;
+      background: #161b22;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    nav a:hover,
+    nav a.active {
+      color: #ffffff;
+      border-color: #2f81f7;
+      background: #1f6feb22;
+    }
+
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 48px 20px 64px;
+    }
+
+    .hero {
+      background: #161b22;
+      border: 1px solid #21262d;
+      border-radius: 14px;
+      padding: 32px 28px;
+      margin-bottom: 24px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #58a6ff;
+      background: #1f6feb1f;
+      border: 1px solid #1f6feb55;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      font-size: clamp(1.6rem, 4vw, 2.35rem);
+      line-height: 1.2;
+      color: #ffffff;
+      margin-bottom: 12px;
+    }
+
+    .hero p {
+      color: #9ba3b4;
+      max-width: 680px;
+      margin-bottom: 24px;
+      font-size: 1rem;
+    }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-block;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.95rem;
+      padding: 11px 18px;
+      border-radius: 9px;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    .btn:hover {
+      opacity: 0.92;
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: #2f81f7;
+      color: #ffffff;
+    }
+
+    .btn-secondary {
+      background: #21262d;
+      color: #e6edf3;
+      border: 1px solid #30363d;
+    }
+
+    #live-usage-badge {
+      display: none;
+      margin-top: 18px;
+      font-size: 0.85rem;
+      color: #8b949e;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: #161b22;
+      border: 1px solid #21262d;
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .card h2 {
+      font-size: 1.05rem;
+      color: #ffffff;
+      margin-bottom: 8px;
+    }
+
+    .card p {
+      font-size: 0.92rem;
+      color: #9ba3b4;
+      margin-bottom: 14px;
+    }
+
+    .card a {
+      color: #58a6ff;
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .card a:hover {
+      text-decoration: underline;
+    }
+
+    footer {
+      max-width: 960px;
+      margin: 32px auto 0;
+      padding: 20px;
+      border-top: 1px solid #21262d;
+      color: #8b949e;
+      font-size: 0.85rem;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav-wrap">
+      <a class="brand" href="index.html">Mr. Boylee Automation</a>
+      <nav aria-label="Primary Navigation">
+        <a class="active" href="index.html">Home</a>
+        <a href="code.html">Code Vault</a>
+        <a href="template.html">Template Vault</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <span class="badge">Social Media &amp; Meme Automation</span>
+      <h1>Mr. Boylee Social Media Automation</h1>
+      <p>
+        Grab your source scripts, workflows, and meme templates in one place. Use the top menu or
+        buttons below to jump straight into the code or template vault.
+      </p>
+      <div class="actions">
+        <a class="btn btn-primary" href="code.html">Open Code Vault (code.html)</a>
+        <a class="btn btn-secondary" href="template.html">Open Template Vault (template.html)</a>
+      </div>
+      <div id="live-usage-badge">
+        ⚡ <span id="usage-count">0</span> creator sessions logged
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h2>1. Source Code &amp; Workflows</h2>
+        <p>Copy <code>main.py</code>, <code>scraper.py</code>, publisher &amp; cleaner scripts, and GitHub workflow files.</p>
+        <a href="code.html">Go to code.html →</a>
+      </div>
+      <div class="card">
+        <h2>2. Meme Frames &amp; Assets</h2>
+        <p>Access starter template artwork, fonts, and layout assets for your automated video pipeline.</p>
+        <a href="template.html">Go to template.html →</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>© Mr. Boylee. All rights reserved.</span>
+    <span>Personal &amp; internal use only — no reselling or redistribution.</span>
+  </footer>
+
+  <script>
+    (function () {
+      // Replace with your deployed Google Apps Script Web App URL when ready
+      const TRACKER_URL = "YOUR_WEB_APP_URL";
+      const BASE_OFFSET = 0;
+
+      if (!TRACKER_URL || TRACKER_URL === "YOUR_WEB_APP_URL") return;
+
+      const pageName = "index.html";
+      const sessionKey = "mrboylee_pinged_" + pageName;
+
+      if (!sessionStorage.getItem(sessionKey)) {
+        const pingUrl =
+          `${TRACKER_URL}?page=${encodeURIComponent(pageName)}` +
+          `&event=visit&ua=${encodeURIComponent(navigator.platform || "web")}`;
+        fetch(pingUrl, { mode: "no-cors", keepalive: true }).catch(() => {});
+        sessionStorage.setItem(sessionKey, "1");
+      }
+
+      fetch(`${TRACKER_URL}?action=count`)
+        .then((res) => res.json())
+        .then((data) => {
+          const badge = document.getElementById("live-usage-badge");
+          const countEl = document.getElementById("usage-count");
+          if (badge && countEl && typeof data.count === "number") {
+            countEl.textContent = (data.count + BASE_OFFSET).toLocaleString();
+            badge.style.display = "block";
+          }
+        })
+        .catch(() => {});
+    })();
+  </script>
+</body>
+</html>
