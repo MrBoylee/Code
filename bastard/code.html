@@ -151,6 +151,37 @@
       line-height: 1.55;
       color: #e5e7eb;
     }
+    /* CSS for the update section */
+    
+    .changelog-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+    }
+    .changelog-header {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 800;
+      font-size: 0.95rem;
+      margin-bottom: 8px;
+    }
+    .version-badge {
+      background: var(--accent);
+      color: var(--bg);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+    }
+    .changelog-list {
+      list-style-type: none;
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
   </style>
 </head>
 <body>
@@ -169,7 +200,18 @@
         Copy the script below into your Apps Script project, configure your spreadsheet and Blogger settings, and run it.
       </p>
     </section>
-
+    
+<section class="changelog-card">
+      <div class="changelog-header">
+        <span>📋 System Changelog</span>
+        <span class="version-badge">v2.0.0 Decoupled</span>
+      </div>
+      <ul class="changelog-list">
+        <li><strong>v2.0.0:</strong> Decoupled backend logic via Central Web App Gateway; added live telemetry pulse and automated Creator Injection protection.</li>
+        <li><strong>v1.5.0:</strong> Integrated Unsplash dynamic attribution and strict HTML output formatting.</li>
+      </ul>
+    </section>
+    
     <section class="code-box" aria-label="Source Code">
       <div class="code-toolbar">
         <span class="file-label">Code.gs</span>
