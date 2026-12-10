@@ -144,11 +144,17 @@
       border: 1px solid #30363d;
     }
 
-    #live-usage-badge {
+    #live-usage-badge,
+    #live-stats-badge {
       display: none;
-      margin-top: 18px;
+      margin-top: 14px;
       font-size: 0.85rem;
       color: #8b949e;
+    }
+
+    #live-stats-badge span.stat-highlight {
+      color: #e6edf3;
+      font-weight: 600;
     }
 
     .grid {
@@ -228,6 +234,10 @@
       <div id="live-usage-badge">
         ⚡ <span id="usage-count">0</span> creator sessions logged
       </div>
+      <div id="live-stats-badge">
+        🎬 <span class="stat-highlight" id="memes-count">0</span> memes generated ·
+        👤 <span class="stat-highlight" id="creators-count">0</span> active creators
+      </div>
     </section>
 
     <section class="grid">
@@ -276,6 +286,26 @@
           if (badge && countEl && typeof data.count === "number") {
             countEl.textContent = (data.count + BASE_OFFSET).toLocaleString();
             badge.style.display = "block";
+          }
+        })
+        .catch(() => {});
+
+      fetch(`${TRACKER_URL}?action=stats`)
+        .then((res) => res.json())
+        .then((data) => {
+          const statsBadge = document.getElementById("live-stats-badge");
+          const memesEl = document.getElementById("memes-count");
+          const creatorsEl = document.getElementById("creators-count");
+          if (
+            statsBadge &&
+            memesEl &&
+            creatorsEl &&
+            typeof data.memes === "number" &&
+            typeof data.creators === "number"
+          ) {
+            memesEl.textContent = data.memes.toLocaleString();
+            creatorsEl.textContent = data.creators.toLocaleString();
+            statsBadge.style.display = "block";
           }
         })
         .catch(() => {});
